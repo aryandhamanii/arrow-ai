@@ -47,9 +47,20 @@ MODEL_NAME = "gemini-3.5-flash-lite"
 # FIREBASE
 # --------------------------------------------------
 
-FIREBASE_CREDENTIALS_PATH = (
+LOCAL_FIREBASE_PATH = (
     Path(__file__).resolve().parents[1]
     / "firebase-service-account.json"
+)
+
+RENDER_FIREBASE_PATH = (
+    Path("/etc/secrets")
+    / "firebase-service-account.json"
+)
+
+FIREBASE_CREDENTIALS_PATH = (
+    RENDER_FIREBASE_PATH
+    if RENDER_FIREBASE_PATH.exists()
+    else LOCAL_FIREBASE_PATH
 )
 
 if not firebase_admin._apps:
@@ -83,8 +94,6 @@ def get_current_user(
             status_code=401,
             detail="Firebase authentication failed. Please sign in again."
         )
-
-
 # --------------------------------------------------
 # FASTAPI
 # --------------------------------------------------
