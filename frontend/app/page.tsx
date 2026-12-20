@@ -1,4 +1,3 @@
-﻿
 "use client";
 
 import {
@@ -165,45 +164,61 @@ export default function Home() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
+useEffect(() => {
+  let cancelled = false;
 
-    async function fetchHistory() {
-      if (!user || authLoading) return;
+  async function fetchHistory() {
+    if (!user || authLoading) return;
 
-      try {
-        const token = await user.getIdToken(true);
+    try {
+      let token = await user.getIdToken();
 
-        const response = await fetch(`${API_URL}/conversations`, {
+      let response = await fetch(`${API_URL}/conversations`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Refresh the token and retry if authentication fails.
+      if (response.status === 401) {
+        token = await user.getIdToken(true);
+
+        response = await fetch(`${API_URL}/conversations`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
+      }
 
-        const data = await response.json();
+      const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.detail || "Could not load history.");
-        }
+      if (!response.ok) {
+        throw new Error(data.detail || "Could not load chat history.");
+      }
 
-        if (!cancelled) {
-          setConversations(Array.isArray(data) ? data : []);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "History loading failed."
-          );
-        }
+      if (!cancelled) {
+        setConversations(Array.isArray(data) ? data : []);
+        setError("");
+      }
+    } catch (err) {
+      if (!cancelled) {
+        console.error("Chat history loading failed:", err);
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not load chat history."
+        );
       }
     }
+  }
 
-    fetchHistory();
+  fetchHistory();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [user, authLoading]);
+  return () => {
+    cancelled = true;
+  };
+}, [user, authLoading]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -538,9 +553,9 @@ export default function Home() {
     setLoading(true);
 
     const displayedMessage = imageFile
-      ? `ðŸ“· ${imageName}\n\n${message}`
+      ? `📷 ${imageName}\n\n${message}`
       : selectedDocumentId !== null
-      ? `ðŸ“„ ${documents.find((doc) => doc.id === selectedDocumentId)?.filename || "PDF"}\n\n${message}`
+      ? `📄 ${documents.find((doc) => doc.id === selectedDocumentId)?.filename || "PDF"}\n\n${message}`
       : message;
 
     setMessages((previous) => [
@@ -654,72 +669,71 @@ export default function Home() {
   // MARKDOWN
   // --------------------------------------------------
 
-
-function renderMessage(content: string) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        p: ({ children }) => (
-          <p className="mb-2 sm:mb-3 last:mb-0 text-sm sm:text-base leading-6 sm:leading-7">
-            {children}
-          </p>
-        ),
-        strong: ({ children }) => (
-          <strong className="font-bold text-white">{children}</strong>
-        ),
-        em: ({ children }) => <em className="italic">{children}</em>,
-        h1: ({ children }) => (
-          <h1 className="mb-2 mt-4 sm:mb-3 sm:mt-5 text-xl sm:text-2xl font-bold text-white">
-            {children}
-          </h1>
-        ),
-        h2: ({ children }) => (
-          <h2 className="mb-2 mt-4 sm:mb-3 sm:mt-5 text-lg sm:text-xl font-bold text-white">
-            {children}
-          </h2>
-        ),
-        h3: ({ children }) => (
-          <h3 className="mb-2 mt-3 sm:mt-4 text-base sm:text-lg font-semibold text-white">
-            {children}
-          </h3>
-        ),
-        ul: ({ children }) => (
-          <ul className="mb-2 sm:mb-3 list-disc space-y-1 pl-5 sm:pl-6 text-sm sm:text-base">
-            {children}
-          </ul>
-        ),
-        ol: ({ children }) => (
-          <ol className="mb-2 sm:mb-3 list-decimal space-y-1 pl-5 sm:pl-6 text-sm sm:text-base">
-            {children}
-          </ol>
-        ),
-        li: ({ children }) => <li className="pl-1">{children}</li>,
-        blockquote: ({ children }) => (
-          <blockquote className="my-3 border-l-4 border-orange-500 pl-3 sm:pl-4 text-sm sm:text-base text-slate-400">
-            {children}
-          </blockquote>
-        ),
-        pre: ({ children }) => (
-          <pre className="my-3 overflow-x-auto rounded-xl border border-slate-700 bg-[#080B16] p-3 sm:p-4 text-xs sm:text-sm text-slate-100">
-            {children}
-          </pre>
-        ),
-        code: ({ children, className }) => (
-          <code
-            className={`rounded bg-slate-700/70 px-1.5 py-0.5 text-xs sm:text-sm text-orange-200 ${
-              className || ""
-            }`}
-          >
-            {children}
-          </code>
-        ),
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  );
-}
+  function renderMessage(content: string) {
+    return (
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => (
+            <p className="mb-2 sm:mb-3 last:mb-0 text-sm sm:text-base leading-6 sm:leading-7">
+              {children}
+            </p>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-bold text-white">{children}</strong>
+          ),
+          em: ({ children }) => <em className="italic">{children}</em>,
+          h1: ({ children }) => (
+            <h1 className="mb-2 mt-4 sm:mb-3 sm:mt-5 text-xl sm:text-2xl font-bold text-white">
+              {children}
+            </h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="mb-2 mt-4 sm:mb-3 sm:mt-5 text-lg sm:text-xl font-bold text-white">
+              {children}
+            </h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="mb-2 mt-3 sm:mt-4 text-base sm:text-lg font-semibold text-white">
+              {children}
+            </h3>
+          ),
+          ul: ({ children }) => (
+            <ul className="mb-2 sm:mb-3 list-disc space-y-1 pl-5 sm:pl-6 text-sm sm:text-base">
+              {children}
+            </ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="mb-2 sm:mb-3 list-decimal space-y-1 pl-5 sm:pl-6 text-sm sm:text-base">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => <li className="pl-1">{children}</li>,
+          blockquote: ({ children }) => (
+            <blockquote className="my-3 border-l-4 border-orange-500 pl-3 sm:pl-4 text-sm sm:text-base text-slate-400">
+              {children}
+            </blockquote>
+          ),
+          pre: ({ children }) => (
+            <pre className="my-3 overflow-x-auto rounded-xl border border-slate-700 bg-[#080B16] p-3 sm:p-4 text-xs sm:text-sm text-slate-100">
+              {children}
+            </pre>
+          ),
+          code: ({ children, className }) => (
+            <code
+              className={`rounded bg-slate-700/70 px-1.5 py-0.5 text-xs sm:text-sm text-orange-200 ${
+                className || ""
+              }`}
+            >
+              {children}
+            </code>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    );
+  }
 
   // --------------------------------------------------
   // CONVERSATION SIDEBAR ITEM
@@ -763,7 +777,7 @@ function renderMessage(content: string) {
               disabled={actionLoading}
               className="rounded-lg px-2 py-2 text-xs text-orange-300"
             >
-              âœ“
+              ✓
             </button>
 
             <button
@@ -774,7 +788,7 @@ function renderMessage(content: string) {
               }}
               className="rounded-lg px-2 py-2 text-xs text-slate-400"
             >
-              âœ•
+              ×
             </button>
           </form>
         ) : (
@@ -785,7 +799,7 @@ function renderMessage(content: string) {
               className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left text-sm"
             >
               <span className="shrink-0 text-base opacity-70">
-                {conversation.pinned ? "ðŸ“Œ" : "â—·"}
+                {conversation.pinned ? "📌" : "◷"}
               </span>
 
               <span
@@ -804,7 +818,7 @@ function renderMessage(content: string) {
               title="Chat options"
               className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg text-slate-500 hover:bg-white/10 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
             >
-              â‹¯
+              ⋯
             </button>
 
             {menuOpen && (
@@ -824,7 +838,7 @@ function renderMessage(content: string) {
                     }}
                     className="w-full rounded-lg px-3 py-2.5 text-left text-xs text-slate-300 hover:bg-white/[0.07]"
                   >
-                    âœŽ Rename
+                    ✎ Rename
                   </button>
 
                   <button
@@ -832,7 +846,7 @@ function renderMessage(content: string) {
                     disabled={actionLoading}
                     className="w-full rounded-lg px-3 py-2.5 text-left text-xs text-slate-300 hover:bg-white/[0.07]"
                   >
-                    {conversation.pinned ? "ðŸ“Œ Unpin chat" : "âŒ– Pin chat"}
+                    {conversation.pinned ? "📌 Unpin chat" : "＋ Pin chat"}
                   </button>
 
                   <div className="my-1 border-t border-white/[0.07]" />
@@ -842,7 +856,7 @@ function renderMessage(content: string) {
                     disabled={actionLoading}
                     className="w-full rounded-lg px-3 py-2.5 text-left text-xs text-red-400 hover:bg-red-500/10"
                   >
-                    âŒ« Delete chat
+                    × Delete chat
                   </button>
                 </div>
               </>
@@ -892,8 +906,8 @@ function renderMessage(content: string) {
           </p>
 
           <div className="relative z-0 mx-auto my-5 h-[280px] w-full max-w-[320px] overflow-visible">
-  <AIOrb />
-</div>
+            <AIOrb />
+          </div>
 
           <h2 className="text-xl font-semibold text-white">
             Welcome back.
@@ -966,7 +980,7 @@ function renderMessage(content: string) {
             onClick={() => setSidebarOpen(false)}
             className="rounded-lg p-2 text-slate-400 hover:bg-white/10"
           >
-            âœ•
+            ×
           </button>
         </div>
 
@@ -982,7 +996,7 @@ function renderMessage(content: string) {
 
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.22em] text-orange-400">
-            ðŸ“Œ Pinned Chats
+            📌 Pinned Chats
           </h2>
 
           <span className="rounded-md bg-orange-500/10 px-2 py-1 text-[10px] text-orange-300">
@@ -1015,7 +1029,7 @@ function renderMessage(content: string) {
 
           {conversations.length === 0 && (
             <div className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center">
-              <p className="mb-2 text-xl text-slate-600">âœ¦</p>
+              <p className="mb-2 text-xl text-slate-600">✦</p>
               <p className="text-xs text-slate-500">
                 Your chats will appear here.
               </p>
@@ -1046,7 +1060,7 @@ function renderMessage(content: string) {
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-lg text-slate-300 hover:border-orange-400/40"
             >
-              â˜°
+              ☰
             </button>
 
             <div className="min-w-0">
@@ -1117,7 +1131,7 @@ function renderMessage(content: string) {
                     disabled={logoutLoading}
                     className="mt-4 w-full rounded-xl border border-red-400/20 bg-red-500/[0.07] px-3 py-2.5 text-xs font-semibold text-red-300 hover:bg-red-500/15 disabled:opacity-50"
                   >
-                    {logoutLoading ? "Signing out..." : "â†ª Sign out"}
+                    {logoutLoading ? "Signing out..." : "↪ Sign out"}
                   </button>
                 </div>
               </>
@@ -1160,22 +1174,22 @@ function renderMessage(content: string) {
                 <div className="relative z-10 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
                   {[
                     {
-                      icon: "âœ¦",
+                      icon: "✦",
                       title: "Explore AI",
                       description: "Explain artificial intelligence",
                     },
                     {
-                      icon: "âŒ˜",
+                      icon: "⌘",
                       title: "Build something",
                       description: "Help me write Python code",
                     },
                     {
-                      icon: "â–¤",
+                      icon: "◈",
                       title: "Learn faster",
                       description: "Summarize a topic",
                     },
                     {
-                      icon: "â—ˆ",
+                      icon: "◇",
                       title: "Study smarter",
                       description: "Help me prepare for exams",
                     },
@@ -1228,7 +1242,7 @@ function renderMessage(content: string) {
                       }`}
                     >
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-2xl">
-                        ðŸ“„
+                        📄
                       </span>
 
                       <span className="min-w-0 flex-1">
@@ -1237,7 +1251,7 @@ function renderMessage(content: string) {
                         </span>
                         <span className="mt-1 block text-xs text-slate-400">
                           {isSelected
-                            ? "âœ“ Selected Â· Questions will use this PDF"
+                            ? "✓ Selected · Questions will use this PDF"
                             : "Click to select this PDF"}
                         </span>
                       </span>
@@ -1266,7 +1280,7 @@ function renderMessage(content: string) {
                   >
                     {!isUser && message.document_id && (
                       <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-orange-300">
-                        ðŸ“„ PDF response
+                        📄 PDF response
                       </p>
                     )}
 
@@ -1306,7 +1320,6 @@ function renderMessage(content: string) {
 
         {/* INPUT AREA */}
 
-        {/* INPUT AREA */}
         <div className="shrink-0 border-t border-white/[0.07] bg-[#0B1020]/90 px-2 py-2.5 backdrop-blur-2xl sm:px-8 sm:py-5">
           <div className="mx-auto max-w-4xl">
 
@@ -1314,7 +1327,7 @@ function renderMessage(content: string) {
             {selectedDocumentId !== null && !imageFile && (
               <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-orange-400/20 bg-orange-500/[0.08] px-3 py-2 sm:mb-3 sm:rounded-2xl sm:px-4 sm:py-3">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                  <span className="text-lg sm:text-xl">ðŸ“„</span>
+                  <span className="text-lg sm:text-xl">📄</span>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium text-orange-200 sm:text-sm">
                       {documents.find(
@@ -1340,13 +1353,13 @@ function renderMessage(content: string) {
             {imageFile && (
               <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-orange-400/20 bg-orange-500/[0.08] px-3 py-2 sm:mb-3 sm:rounded-2xl sm:px-4 sm:py-3">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                  <span className="text-lg sm:text-xl">ðŸ–¼ï¸</span>
+                  <span className="text-lg sm:text-xl">🖼️</span>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium text-orange-200 sm:text-sm">
                       {imageName}
                     </p>
                     <p className="text-[10px] text-slate-500 sm:text-xs">
-                      Image attached Â· Ask questions about it
+                      Image attached · Ask questions about it
                     </p>
                   </div>
                 </div>
@@ -1376,7 +1389,7 @@ function renderMessage(content: string) {
                         : "border-white/10 bg-white/[0.03] text-slate-400 hover:border-orange-400/30"
                     }`}
                   >
-                    ðŸ“„ {doc.filename}
+                    📄 {doc.filename}
                   </button>
                 ))}
               </div>
@@ -1433,8 +1446,8 @@ function renderMessage(content: string) {
                   disabled={loading || uploadingPdf || !input.trim()}
                   className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 px-3 text-xs font-semibold text-white hover:from-orange-500 hover:to-amber-500 disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:gap-2 sm:px-6 sm:text-sm"
                 >
-                  <span className="sm:hidden">â†‘</span>
-                  <span className="hidden sm:inline">Send â†—</span>
+                  <span className="sm:hidden">↑</span>
+                  <span className="hidden sm:inline">Send ↗</span>
                 </button>
               </div>
             </div>
