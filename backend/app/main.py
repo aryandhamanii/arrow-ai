@@ -175,7 +175,11 @@ def create_database_tables():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "https://arrow-8r0bnodm0-hackops1.vercel.app",
+        "https://arrow-ai-tan.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
